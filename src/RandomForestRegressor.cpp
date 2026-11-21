@@ -152,6 +152,7 @@ void RandomForestRegressor::fit(const Matrix& X, std::span<const double> y){
 // Здесь все потоки завершились.
 // Далее проверка исключений и сохранение ансамбля.
     trees_ = std::move(new_trees);
+    // todo: вспомнить про move semantics
     num_features_ = X.cols();
     fitted_ = true;
 }
