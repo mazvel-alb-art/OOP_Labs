@@ -12,11 +12,16 @@
 #include <unordered_map>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
+
+enum class MissingValueStrategy { Mean, Median, Zero };
+enum class ScalingStrategy { MinMax, Standard, Robust };
+enum class CategoricalEncoding { OneHot, Ordinal };
 
 /**
  * @brief Результат разбиения датасета на train/test.
  */
-struct Split {
+struct DatasetSplit {
     Matrix train_X;
     Matrix test_X;
     std::vector<double> train_y;
@@ -55,7 +60,7 @@ class Dataset
      * Определяет тип каждого столбца автоматически. Пропуски (?)
      * распознаются и хранятся как std::nullopt.
      */
-    Dataset(const std::string file_way);
+    explicit Dataset(const std::string file_way, std::size_t histogram_bins = 8);
 
     /**
      * @brief Печатает сводку: объекты, признаки, пропуски.
@@ -99,7 +104,9 @@ class Dataset
      * масштабирует числовые признаки (min-max), кодирует категориальные
      * (one-hot). Столбец отклика (target_name_) НЕ попадает в матрицу.
      */
-    Matrix& preprocess();
+    Matrix& preprocess(MissingValueStrategy missing = MissingValueStrategy::Median,
+                       ScalingStrategy scaling = ScalingStrategy::MinMax,
+                       CategoricalEncoding encoding = CategoricalEncoding::OneHot);
 
     /**
      * @brief Имя столбца отклика.
@@ -144,7 +151,7 @@ class Dataset
      * @return Структура Split с train_X, train_y, test_X, test_y.
      * @throw std::invalid_argument Если ratio вне (0,1) или разбиение даёт пустую часть.
      */
-    Split train_test_split(double ratio) const;
+    DatasetSplit train_test_split(double ratio) const;
 };
 
 #endif

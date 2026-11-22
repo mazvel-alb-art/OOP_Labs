@@ -28,6 +28,19 @@ int main(){
     Matrix copy;
     copy.load_binary("data/binary.bin");
 
+    Matrix column_major;
+    column_major.set_size(2, 3);
+    column_major.set_layout(MatrixLayout::ColumnMajor);
+    column_major.data() = {1, 4, 2, 5, 3, 6};
+    column_major.save_binary("data/_column_major.bin");
+    Matrix column_copy;
+    column_copy.load_binary("data/_column_major.bin");
+    std::remove("data/_column_major.bin");
+    if (column_copy.layout() != MatrixLayout::ColumnMajor || column_copy(1, 2) != 6.0) {
+        std::cout << "Binary: layout round-trip failed" << std::endl;
+        return 1;
+    }
+
     if (!matrix_equal(original, copy)){
         std::cout << "Binary: Тест провален" << std::endl;
         return 1;

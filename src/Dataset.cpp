@@ -4,6 +4,9 @@
 #include <unordered_map>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
 
 
 #include "Dataset.hpp"
@@ -13,7 +16,8 @@
 #include "Matrix.hpp"
 
 //1
-Dataset::Dataset(const std::string file_way){
+Dataset::Dataset(const std::string file_way, std::size_t histogram_bins) try : NUM_BINS(histogram_bins){
+    if (NUM_BINS == 0) throw std::invalid_argument("Число интервалов гистограммы должно быть больше нуля");
     
     std::ifstream file(file_way);
     if (!file.is_open())
@@ -37,7 +41,11 @@ Dataset::Dataset(const std::string file_way){
     while (std::getline(line2, buffer, ',')){
         count++;
     }//количество столбцов
-    row_count_ = count;
+    if (count == 0) {
+        std::cerr << "CSV не содержит заголовок: " << file_way << std::endl;
+        return;
+    }
+    row_count_ = 0;
 
     line2.clear();
     file.seekg(0);
@@ -45,8 +53,6 @@ Dataset::Dataset(const std::string file_way){
     if (!(Dataset::consistency_check(file, line1, buffer, count))){     //проверка согласованности + заполнение statistic.column_lenght
         return;
     }
-
-
     int number = 1;
 
     while (number <= count){//цикл для того чтобы взаимодействовать со всеми столбцами
@@ -80,9 +86,11 @@ Dataset::Dataset(const std::string file_way){
                     }
 
                     try {
-                        (void)std::stod(buffer);
+                        std::size_t parsed = 0;
+                        (void)std::stod(buffer, &parsed);
+                        if (parsed != buffer.size()) throw std::invalid_argument("лишние символы");
                     }
-                    catch (const std::invalid_argument ) {
+                    catch (const std::exception& ) {
                         numeric = false;
                         break;
                     }
@@ -114,7 +122,10 @@ Dataset::Dataset(const std::string file_way){
                             arr.values.push_back(std::nullopt);
                         }
                         else{
-                            arr.values.push_back(std::stod(buffer));
+                            std::size_t parsed = 0;
+                            const double value = std::stod(buffer, &parsed);
+                            if (parsed != buffer.size()) throw std::invalid_argument("Некорректное число: " + buffer);
+                            arr.values.push_back(value);
                         }
                     }
                 }
@@ -155,6 +166,10 @@ Dataset::Dataset(const std::string file_way){
 
         number++;
     }
+    valid_ = true;
+} catch (const std::exception& error) {
+    std::cerr << "Ошибка чтения CSV '" << file_way << "': " << error.what() << std::endl;
+    throw;
 }
 
 //print_summary()
@@ -183,14 +198,22 @@ void Dataset::print_summary(){
             missing = std::get<CategoricalFeatureInfo>(fi).missing_count;
         }
 
-        double procent = static_cast<double>(missing) / row_count_ * 100;
+        double procent = row_count_ == 0 ? 0.0 : static_cast<double>(missing) / row_count_ * 100;
         std::cout << missing << " (" << procent << "%)" << std::endl;
 
         all_null_count += missing;
         index++;
     }
+    std::size_t columns_with_missing = 0;
+    for (const auto& key : column_order) {
+        const auto& feature = info.at(key);
+        const std::size_t missing = std::holds_alternative<NumericFeatureInfo>(feature)
+            ? std::get<NumericFeatureInfo>(feature).missing_count
+            : std::get<CategoricalFeatureInfo>(feature).missing_count;
+        if (missing > 0) ++columns_with_missing;
+    }
     std::cout << "Всего пропусков: " << all_null_count
-              << " в " << column_order.size() << " признаках" << std::endl;
+              << " в " << columns_with_missing << " признаках" << std::endl;
 }
 
 
@@ -271,9 +294,9 @@ void Dataset::statistics(int x){
 bool Dataset::consistency_check(std::ifstream& file, std::string line1, std::string buffer, int count){
     std::stringstream line3(line1);
     bool correct = true;
-    int max_i = 1;
     int i = 1;
     int j = 0;
+    row_count_ = 0;
 
     while (std::getline(file, line1)){
         line3.clear();
@@ -290,11 +313,9 @@ bool Dataset::consistency_check(std::ifstream& file, std::string line1, std::str
             break;
         }
         else {
+            if (i > 1) ++row_count_;
             i++;
             j = 0;
-        }
-        if (i > max_i){
-            max_i = i;
         }
     }
 
@@ -307,7 +328,6 @@ bool Dataset::consistency_check(std::ifstream& file, std::string line1, std::str
         return correct;
     }
     else{
-    row_count_ = max_i - 2;
     return correct;
 
     }    
@@ -362,7 +382,8 @@ bool start = true;
             mean += nume->values[i].value();
             }
     }
-    mean = mean/(row_count_ - null_count);   
+    const std::size_t valid_count = row_count_ - static_cast<std::size_t>(null_count);
+    mean = valid_count == 0 ? 0.0 : mean / static_cast<double>(valid_count);
 }
 
 //
@@ -373,7 +394,8 @@ void Dataset::variance(NumericColumn* nume, double& var, double& mean, int& null
             var += (nume->values[i].value() - mean) * (nume->values[i].value() - mean);
         }
     }
-    var = var / (row_count_ - null_count);
+    const std::size_t valid_count = row_count_ - static_cast<std::size_t>(null_count);
+    var = valid_count == 0 ? 0.0 : var / static_cast<double>(valid_count);
 }
 
 //
@@ -385,6 +407,7 @@ std::vector<double> Dataset::q(NumericColumn* nume, const std::vector<double>& q
             sort.push_back(nume->values[i].value());
         }
     }
+    if (sort.empty()) throw std::invalid_argument("Нельзя вычислить квантиль: столбец пуст");
     for (std::size_t i = 0; i < sort.size()-1; i++){
         for (std::size_t j = 0; j < sort.size()-1; j++){
             if (sort[j] > sort[j+1]){
@@ -445,9 +468,8 @@ void Dataset::intervals(NumericColumn* nume, std::vector<std::size_t>& bins){
 
     double range = max - min;
     if (range == 0.0){
-        // все значения одинаковы — кладём всё в первый бин
-        bins[0] = 1;
-        for (std::size_t i = 1; i < row_count_; i++){
+        // все значения одинаковы — кладём непустые значения в первый бин
+        for (std::size_t i = 0; i < row_count_; i++){
             if (nume->values[i].has_value()) bins[0]++;
         }
         return;
@@ -533,6 +555,7 @@ std::vector<double> Dataset::q50()  {
                     sort.push_back(nume->values[i].value());
                 }
             }
+            if (sort.empty()) { medians[k] = 0.0; continue; }
             for (std::size_t i = 0; i < sort.size()-1; i++){
                 for (std::size_t j = 0; j < sort.size()-1; j++){
                     if (sort[j] > sort[j+1]){
@@ -570,6 +593,10 @@ DatasetInfo Dataset::analyze() {
                     ni.missing_count++;
                 }
             }
+            if (ni.missing_count == row_count_) {
+                info[name] = ni;
+                continue;
+            }
 
             // min, max, mean
             double mean = 0.0;
@@ -585,7 +612,12 @@ DatasetInfo Dataset::analyze() {
 
             // квантили через существующий q()
             std::vector<double> qs = {0.05, 0.25, 0.50, 0.75, 0.95};
-            std::vector<double> res = q(const_cast<NumericColumn*>(&num), qs);
+            std::vector<double> res;
+            try {
+                res = q(const_cast<NumericColumn*>(&num), qs);
+            } catch (const std::exception& error) {
+                throw std::runtime_error("Ошибка вычисления статистики признака '" + name + "': " + error.what());
+            }
 
             ni.q05 = res[0];
             ni.q25 = res[1];
@@ -622,149 +654,63 @@ DatasetInfo Dataset::analyze() {
     return info;
 }
 
-Matrix& Dataset::preprocess(){
+Matrix& Dataset::preprocess(MissingValueStrategy missing_strategy, ScalingStrategy scaling_strategy,
+                            CategoricalEncoding encoding){
     matrix_.get_matrix_column_names().clear();
     matrix_.data().clear();
-
-    CategoricalColumn* cate;
-    NumericColumn* nume;
-    std::vector<double> medians = Dataset::q50();
-    std::vector<std::vector<std::string>> category_list(column_order.size());
-
-    for (std::size_t i = 0; i < column_order.size(); i++){
-        std::string key = column_order[i];
-        auto& column = columns[key];
-        nume = std::get_if<NumericColumn>(&column);
-        if (nume != nullptr){
-        }
-        else {
-            cate = std::get_if<CategoricalColumn>(&column);
-            bool in = false;
-            for (std::size_t j = 0; j < row_count_; j++){
-                if (cate->values[j].has_value()){
-                    for (std::size_t l = 0; l < category_list[i].size(); l++){
-                        if (cate->values[j].value() == category_list[i][l]){
-                            in = true;
-                        }
-                    }
-                    if (in == false){
-                        category_list[i].push_back(cate->values[j].value());
-                    }
-                }
-                else{
-                    for (std::size_t l = 0; l < category_list[i].size(); l++){
-                        if (category_list[i][l] == "__MISSING__"){
-                            in = true;
-                        }
-                    }
-                    if (in == false){
-                        category_list[i].push_back("__MISSING__");
-                    }
-                    in = false;
-                }
-                in = false;
+    if (row_count_ == 0) { matrix_.set_size(0, 0); return matrix_; }
+    std::vector<std::vector<double>> rows(row_count_);
+    DatasetInfo info = analyze();
+    for (const auto& name : column_order) {
+        if (name == target_name_) continue;
+        const auto& col = columns.at(name);
+        if (const auto* numeric = std::get_if<NumericColumn>(&col)) {
+            if (numeric->values.empty() || std::none_of(numeric->values.begin(), numeric->values.end(),
+                    [](const auto& value){ return value.has_value(); }))
+                throw std::runtime_error("Числовой признак '" + name + "' полностью состоит из пропусков");
+            const auto& stats = std::get<NumericFeatureInfo>(info.at(name));
+            double fill = 0.0;
+            switch (missing_strategy) {
+                case MissingValueStrategy::Mean: fill = stats.mean; break;
+                case MissingValueStrategy::Median: fill = stats.median; break;
+                case MissingValueStrategy::Zero: fill = 0.0; break;
             }
-        }
-    }
-
-    std::vector<std::vector<double>> result(row_count_);
-    std::vector<std::vector<std::variant<std::string, double>>> filled(row_count_);
-
-    for (std::size_t i = 0; i < row_count_; i++){
-        for (std::size_t j = 0; j < column_order.size(); j++){
-            std::string key = column_order[j];
-            nume = std::get_if<NumericColumn>(&columns[key]);
-
-            if (nume != nullptr){
-                if (nume->values[i].has_value()){
-                    filled[i].push_back(nume->values[i].value());
-                }
-                else{
-                    filled[i].push_back(medians[j]);
-                }
+            double center = 0.0, scale = 1.0;
+            switch (scaling_strategy) {
+                case ScalingStrategy::MinMax: center = stats.min; scale = stats.max - stats.min; break;
+                case ScalingStrategy::Standard: center = stats.mean; scale = std::sqrt(stats.var); break;
+                case ScalingStrategy::Robust: center = stats.median; scale = stats.q75 - stats.q25; break;
             }
-            else{
-                cate = std::get_if<CategoricalColumn>(&columns[key]);
-                if (cate->values[i].has_value()){
-                    filled[i].push_back(cate->values[i].value());
+            matrix_.get_matrix_column_names().push_back(name);
+            for (std::size_t r = 0; r < row_count_; ++r) {
+                const double raw = numeric->values[r].value_or(fill);
+                rows[r].push_back(scale == 0.0 ? 0.0 : (raw - center) / scale);
+            }
+        } else {
+            const auto& categorical = std::get<CategoricalColumn>(col);
+            std::vector<std::string> categories;
+            for (const auto& value : categorical.values) {
+                const std::string category = value.value_or("__MISSING__");
+                if (std::find(categories.begin(), categories.end(), category) == categories.end()) categories.push_back(category);
+            }
+            std::sort(categories.begin(), categories.end());
+            if (encoding == CategoricalEncoding::Ordinal) {
+                matrix_.get_matrix_column_names().push_back(name);
+                for (std::size_t r = 0; r < row_count_; ++r) {
+                    const std::string category = categorical.values[r].value_or("__MISSING__");
+                    rows[r].push_back(static_cast<double>(std::distance(categories.begin(), std::find(categories.begin(), categories.end(), category))));
                 }
-                else{
-                    filled[i].push_back("__MISSING__");
+            } else {
+                for (const auto& category : categories) {
+                    matrix_.get_matrix_column_names().push_back(name + "_" + category);
+                    for (std::size_t r = 0; r < row_count_; ++r) rows[r].push_back(categorical.values[r].value_or("__MISSING__") == category ? 1.0 : 0.0);
                 }
             }
         }
     }
-
-    std::vector<double> mass_min(column_order.size());
-    std::vector<double> mass_max(column_order.size());
-
-    {
-        for (std::size_t i = 0; i < column_order.size(); i++){
-            double min;
-            double max;
-            bool start = false;
-            std::string key = column_order[i];
-            nume = std::get_if<NumericColumn>(&columns[key]);
-            if (nume != nullptr){
-                for (std::size_t j = 0; j < row_count_; j++){
-                    if (nume->values[j].has_value()){
-                        if (start == false){
-                            min = nume->values[j].value();
-                            max = nume->values[j].value();
-                            start = true;
-                        }
-                        if (nume->values[j].value() > max){
-                            max = nume->values[j].value();
-                        }
-                        if (nume->values[j].value() < min){
-                            min = nume->values[j].value();
-                        }
-                    }
-                }
-            }
-            else{
-                continue;
-            }
-            mass_min[i] = min;
-            mass_max[i] = max;
-        }
-    }
-
-    for (std::size_t i = 0; i < column_order.size(); i++){
-        std::string key = column_order[i];
-        if (key == target_name_) continue;
-        nume = std::get_if<NumericColumn>(&columns[key]);
-
-        if (nume != nullptr){
-            matrix_.get_matrix_column_names().push_back(key);
-            for (std::size_t j = 0; j < row_count_; j++){
-                double scaled = ((std::get<double>(filled[j][i])) - mass_min[i]) / (mass_max[i] - mass_min[i]);
-                result[j].push_back(scaled);
-            }
-        }
-        else{
-            for (std::size_t k = 0; k < category_list[i].size(); k++){
-                matrix_.get_matrix_column_names().push_back(key + "_" + category_list[i][k]);
-                for (std::size_t j = 0; j < row_count_; j++){
-                    if (category_list[i][k] == (std::get<std::string>(filled[j][i]))){
-                        result[j].push_back(1);
-                    }
-                    else{
-                        result[j].push_back(0);
-                    }
-                }
-            }
-        }
-    }
-
-    std::size_t cols = result[0].size();
+    const std::size_t cols = matrix_.get_matrix_column_names().size();
     matrix_.set_size(row_count_, cols);
-
-    for (std::size_t i = 0; i < row_count_; i++){
-        for (std::size_t j = 0; j < cols; j++){
-            matrix_.data().push_back(result[i][j]);
-        }
-    }
+    for (const auto& row : rows) matrix_.data().insert(matrix_.data().end(), row.begin(), row.end());
 
     return matrix_;
 }
@@ -857,7 +803,7 @@ std::vector<double> Dataset::get_target_encoded() const {
     return result;
 }
 
-Split Dataset::train_test_split(double ratio) const {
+DatasetSplit Dataset::train_test_split(double ratio) const {
     if (ratio <= 0.0 || ratio >= 1.0){
         throw std::invalid_argument("Dataset::train_test_split: ratio должен быть в (0, 1)");
     }
@@ -871,7 +817,7 @@ Split Dataset::train_test_split(double ratio) const {
 
     std::vector<double> target = get_target_encoded();
 
-    Split result;
+    DatasetSplit result;
 
     // ---- train ----
     result.train_X.set_size(n_train, matrix_.cols());

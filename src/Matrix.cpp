@@ -3,29 +3,41 @@
 #include <fstream>
 #include <iostream>
 #include <span>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
 
 //1
 void Matrix::save_binary(const std::string& file_name) {
     std::ofstream file(file_name, std::ios::binary);
-    if (!file.is_open()){
-        std::cout << "Не удалось открыть файл для записи: " << file_name << std::endl;
-        return;
-    }
+    if (!file.is_open()) throw std::runtime_error("Не удалось открыть файл для записи: " + file_name);
     file.write(reinterpret_cast<const char*>(&rows_), sizeof(rows_));
     file.write(reinterpret_cast<const char*>(&cols_), sizeof(cols_));
+    const std::uint32_t layout = static_cast<std::uint32_t>(layout_);
+    file.write(reinterpret_cast<const char*>(&layout), sizeof(layout));
     file.write(reinterpret_cast<const char*>(data_.data()), data_.size() * sizeof(double));
+    if (!file) throw std::runtime_error("Ошибка при записи бинарной матрицы: " + file_name);
 }
 
 void Matrix::load_binary(const std::string& file_name){
     std::ifstream file(file_name, std::ios::binary);
-    if (!file.is_open()){
-        std::cout << "Не удалось открыть файл для чтения: " << file_name << std::endl;
-        return;
-    }
-    file.read(reinterpret_cast<char*>(&rows_), sizeof(rows_));
-    file.read(reinterpret_cast<char*>(&cols_), sizeof(cols_));
-    data_.resize(rows_ * cols_);
-    file.read(reinterpret_cast<char*>(data_.data()), data_.size() * sizeof(double));
+    if (!file.is_open()) throw std::runtime_error("Не удалось открыть файл для чтения: " + file_name);
+    std::size_t rows = 0, cols = 0;
+    std::uint32_t layout = 0;
+    file.read(reinterpret_cast<char*>(&rows), sizeof(rows));
+    file.read(reinterpret_cast<char*>(&cols), sizeof(cols));
+    file.read(reinterpret_cast<char*>(&layout), sizeof(layout));
+    if (!file || layout > static_cast<std::uint32_t>(MatrixLayout::ColumnMajor))
+        throw std::runtime_error("Повреждённый заголовок бинарной матрицы: " + file_name);
+    if (cols != 0 && rows > std::numeric_limits<std::size_t>::max() / cols)
+        throw std::runtime_error("Размер бинарной матрицы слишком велик: " + file_name);
+    std::vector<double> loaded(rows * cols);
+    file.read(reinterpret_cast<char*>(loaded.data()), static_cast<std::streamsize>(loaded.size() * sizeof(double)));
+    if (!file) throw std::runtime_error("Недостаточно данных в бинарной матрице: " + file_name);
+    rows_ = rows;
+    cols_ = cols;
+    layout_ = static_cast<MatrixLayout>(layout);
+    data_ = std::move(loaded);
 }
 //2
 std::span<const double> Matrix::operator[](std::size_t i) const {
