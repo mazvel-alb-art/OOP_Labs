@@ -1,0 +1,12 @@
+{
+ "test_accuracy": 0.862319,
+ "test_precision": 0.867063,
+ "test_recall": 0.854482,
+ "test_f1": 0.858385,
+ "test_mse": 0.137681,
+ "test_mae": 0.137681,
+ "test_r2": 0.441771,
+ "train_accuracy": 0.882246,
+ "train_f1": 0.87991,
+ "train_mse": 0.117754
+}

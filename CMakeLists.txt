@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
 project(OOP_Labs CXX)
 
+find_path(NLOHMANN_JSON_INCLUDE_DIR nlohmann/json.hpp REQUIRED)
+if(NOT NLOHMANN_JSON_INCLUDE_DIR)
+    message(FATAL_ERROR "nlohmann/json.hpp is required; install nlohmann-json with Homebrew")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -22,8 +27,15 @@ add_library(core STATIC
     src/CartClassifier.cpp
     src/RandomForestRegressor.cpp
     src/RandomForestClassifier.cpp
+    src/RawDataset.cpp
+    src/DataSplitter.cpp
+    src/DatasetMetadata.cpp
+    src/DatasetStatistics.cpp
+    src/PrepareData.cpp
+    src/Lab5Pipeline.cpp
 )
 target_include_directories(core PUBLIC "${CMAKE_SOURCE_DIR}/include")
+target_include_directories(core PUBLIC "${NLOHMANN_JSON_INCLUDE_DIR}")
 
 # ---------- console apps ----------
 add_executable(Lab1 src/Lab1.cpp)
@@ -37,6 +49,14 @@ target_link_libraries(Lab3 PRIVATE core)
 
 add_executable(Lab4 src/Lab4.cpp)
 target_link_libraries(Lab4 PRIVATE core)
+
+
+add_executable(prepare_data apps/prepare_data_main.cpp)
+target_link_libraries(prepare_data PRIVATE core)
+add_executable(tune_model apps/tune_model_main.cpp)
+target_link_libraries(tune_model PRIVATE core)
+add_executable(evaluate_model apps/evaluate_model_main.cpp)
+target_link_libraries(evaluate_model PRIVATE core)
 
 # ---------- tests ----------
 enable_testing()
@@ -55,6 +75,7 @@ set(TESTS
     cart_classifier_test
     random_forest_test
     split_weights_test
+    lab5_test
 )
 
 foreach(test_name IN LISTS TESTS)

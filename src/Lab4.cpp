@@ -28,7 +28,7 @@ double accuracy(const std::vector<double>& prediction,
 }
 
 template <typename Model>
-void report_model(const char* title, Model& model, const Split& split) {
+void report_model(const char* title, Model& model, const DatasetSplit& split) {
     const auto fit_start = std::chrono::steady_clock::now();
     model.fit(split.train_X, std::span<const double>(split.train_y));
     const auto fit_end = std::chrono::steady_clock::now();
@@ -50,7 +50,7 @@ int main() {
     try {
         Dataset dataset("data/crx.csv");
         dataset.preprocess();
-        const Split split = dataset.train_test_split(0.8);
+        const DatasetSplit split = dataset.train_test_split(0.8);
 
         std::cout << "Lab 4 — классификация CRX\n"
                   << "Train: " << split.train_X.rows()

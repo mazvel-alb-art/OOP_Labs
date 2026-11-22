@@ -135,7 +135,13 @@ std::unique_ptr<CartClassifierNode> CartClassifier::build_node(const Matrix& X, 
     if (max_depth_ != 0 && depth >= max_depth_){
         return make_leaf(y, object_ids, counts);
     }
-    if (object_ids.size() < min_samples_split_){
+    const std::size_t sample_count = std::accumulate(object_ids.begin(), object_ids.end(), std::size_t{0},
+    [&](std::size_t total, std::size_t idx) {
+        return total + counts[idx];
+    }
+    );
+
+    if (sample_count < min_samples_split_) {
         return make_leaf(y, object_ids, counts);
     }
     bool all_same = true;

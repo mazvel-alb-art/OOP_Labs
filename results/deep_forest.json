@@ -1,0 +1,6 @@
+{
+ "task": "classification",
+ "scoring": "f1",
+ "model": {"type": "random_forest", "max_depth": null, "n_estimators": 30},
+ "cv_score": 0.8633
+}

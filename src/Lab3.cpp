@@ -33,7 +33,7 @@ int main() {
 
         dataset.preprocess();
         std::vector<double> y = dataset.get_target_encoded();
-        Split split = dataset.train_test_split(0.8);
+        DatasetSplit split = dataset.train_test_split(0.8);
 
         std::cout << "\nTrain: " << split.train_X.rows() << " объектов\n";
         std::cout << "Test:  " << split.test_X.rows() << " объектов\n\n";

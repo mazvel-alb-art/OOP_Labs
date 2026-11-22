@@ -17,7 +17,20 @@ std::optional<Split> SplitFinder::find_best(
 ) const {
     std::size_t n = object_ids.size();
     if (n == 0 || feature_ids.empty()) return std::nullopt;
-    if (n < 2 * min_samples_leaf) return std::nullopt;
+    const std::size_t total_weight = counts.empty()
+    ? n
+    : std::accumulate(
+        object_ids.begin(),
+        object_ids.end(),
+        std::size_t{0},
+        [&](std::size_t total, std::size_t idx) {
+            return total + counts[idx];
+        }
+    );
+
+if (total_weight / 2 < min_samples_leaf) {
+    return std::nullopt;
+}
 
     if (criterion == SplitCriterion::Variance) {
 
@@ -54,7 +67,9 @@ std::optional<Split> SplitFinder::find_best(
                 right_sum -= y[idx] * weight;
 
                 if (X(order[p], j) == X(order[p + 1], j)) continue;
-                if (p + 1 < min_samples_leaf || n - p - 1 < min_samples_leaf) continue;
+                if (left_weight < min_samples_leaf || right_weight < min_samples_leaf) {
+                    continue;
+                }
 
                 double score = (left_sum * left_sum) / static_cast<double>(left_weight)
                              + (right_sum * right_sum) / static_cast<double>(right_weight);
@@ -141,7 +156,9 @@ std::optional<Split> SplitFinder::find_best(
                 W_R -= w;
 
                 if (X(order[p], j) == X(order[p + 1], j)) continue;
-                if (p + 1 < min_samples_leaf || n - p - 1 < min_samples_leaf) continue;
+                if (W_L < min_samples_leaf || W_R < min_samples_leaf) {
+                continue;
+                }
 
                 double score = A_L / static_cast<double>(W_L)
                              + A_R / static_cast<double>(W_R);
