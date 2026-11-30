@@ -1,5 +1,5 @@
-#include "SplitFinder.hpp"
-#include "Matrix.hpp"
+#include <ml/models/SplitFinder.hpp>
+#include <ml/models/matrix.hpp>
 #include <iostream>
 #include <vector>
 
@@ -26,8 +26,7 @@ int main() {
         return 1;
     }
     if (split->threshold <= 1.0 || split->threshold >= 6.0) {
-        std::cout << "split_finder_test: threshold out of range: "
-                  << split->threshold << "\n";
+        std::cout << "split_finder_test: threshold out of range: " << split->threshold << "\n";
         return 1;
     }
 
@@ -39,8 +38,8 @@ int main() {
         return 1;
     }
     if (split2->threshold < 2.0 || split2->threshold > 4.0) {
-        std::cout << "split_finder_test: gini threshold out of range: "
-                  << split2->threshold << "\n";
+        std::cout << "split_finder_test: gini threshold out of range: " << split2->threshold
+                  << "\n";
         return 1;
     }
 

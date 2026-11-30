@@ -1,9 +1,9 @@
-#include "CartRegressor.hpp"
-#include "Exceptions.hpp"
+#include <ml/models/CartRegressor.hpp>
+#include <ml/models/exceptions.hpp>
 #include <iostream>
 #include <cmath>
 
-static int fail(const char* msg) {
+static int fail(const char *msg) {
     std::cout << "cart_regressor_test: FAIL: " << msg << "\n";
     return 1;
 }
@@ -18,13 +18,18 @@ int main() {
     {
         CartRegressor m(0, 2, 1);
         m.fit(X, y);
-        if (m.node_count() <= 1) return fail("unlimited depth nodes");
-        if (m.leaf_count() <= 1) return fail("unlimited depth leaves");
-        if (m.actual_depth() == 0) return fail("unlimited depth depth");
+        if (m.node_count() <= 1)
+            return fail("unlimited depth nodes");
+        if (m.leaf_count() <= 1)
+            return fail("unlimited depth leaves");
+        if (m.actual_depth() == 0)
+            return fail("unlimited depth depth");
         auto p = m.predict(X);
-        if (p.size() != y.size()) return fail("unlimited depth prediction size");
+        if (p.size() != y.size())
+            return fail("unlimited depth prediction size");
         for (double v : p) {
-            if (!std::isfinite(v)) return fail("unlimited depth prediction finite");
+            if (!std::isfinite(v))
+                return fail("unlimited depth prediction finite");
         }
     }
 
@@ -32,9 +37,12 @@ int main() {
     {
         CartRegressor m(1, 2, 1);
         m.fit(X, y);
-        if (m.node_count() != 3) return fail("depth=1 nodes");
-        if (m.leaf_count() != 2) return fail("depth=1 leaves");
-        if (m.actual_depth() != 1) return fail("depth=1 depth");
+        if (m.node_count() != 3)
+            return fail("depth=1 nodes");
+        if (m.leaf_count() != 2)
+            return fail("depth=1 leaves");
+        if (m.actual_depth() != 1)
+            return fail("depth=1 depth");
     }
 
     // predict до fit
@@ -43,7 +51,8 @@ int main() {
         try {
             m.predict(X);
             return fail("predict before fit");
-        } catch (const NotFitted&) {}
+        } catch (const NotFitted &) {
+        }
     }
 
     // Разное число признаков
@@ -56,7 +65,8 @@ int main() {
         try {
             m.predict(bad);
             return fail("feature mismatch");
-        } catch (const FeatureCountMismatch&) {}
+        } catch (const FeatureCountMismatch &) {
+        }
     }
 
     std::cout << "cart_regressor_test: OK\n";

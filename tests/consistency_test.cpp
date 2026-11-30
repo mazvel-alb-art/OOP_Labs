@@ -1,8 +1,8 @@
-#include "Dataset.hpp"
+#include <ml/data/dataset.hpp>
 #include <iostream>
 #include <fstream>
 
-int main(){
+int main() {
     const std::string edge_file = "data/_edge.csv";
     {
         std::ofstream out(edge_file);
@@ -40,13 +40,13 @@ int main(){
         std::ofstream out(bad_file);
         out << "A1,A2,A3\n";
         out << "1,2,3\n";
-        out << "1,2\n";          //здесь только 2 поля вместо 3
+        out << "1,2\n"; // здесь только 2 поля вместо 3
         out << "1,2,3\n";
     }
 
     Dataset dataset(bad_file);
 
-    if (dataset.is_valid()){
+    if (dataset.is_valid()) {
         std::cout << "Consistency: тест провален — плохой CSV принят как валидный\n";
         std::remove(bad_file.c_str());
         return 1;

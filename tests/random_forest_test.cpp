@@ -1,19 +1,19 @@
-#include "CartClassifier.hpp"
-#include "CartRegressor.hpp"
-#include "Exceptions.hpp"
-#include "RandomForestClassifier.hpp"
-#include "RandomForestRegressor.hpp"
+#include <ml/models/CartClassifier.hpp>
+#include <ml/models/CartRegressor.hpp>
+#include <ml/models/exceptions.hpp>
+#include <ml/models/RandomForestClassifier.hpp>
+#include <ml/models/RandomForestRegressor.hpp>
 
 #include <cmath>
 #include <iostream>
 #include <vector>
 
 namespace {
-int fail(const char* message) {
+int fail(const char *message) {
     std::cerr << "random_forest_test: FAIL: " << message << '\n';
     return 1;
 }
-}
+} // namespace
 
 int main() {
     Matrix X;
@@ -26,11 +26,11 @@ int main() {
     try {
         (void)not_fitted.predict(X);
         return fail("predict before fit should throw");
-    } catch (const NotFitted&) {
+    } catch (const NotFitted &) {
     }
 
-    RandomForestClassifier one_tree(1, 0, 2, 1,
-        {MaxFeaturesMode::All, 0}, false, std::nullopt, 11, 1);
+    RandomForestClassifier one_tree(1, 0, 2, 1, {MaxFeaturesMode::All, 0}, false, std::nullopt, 11,
+                                    1);
     CartClassifier cart(0, 2, 1, {MaxFeaturesMode::All, 0}, 11);
     one_tree.fit(X, labels);
     cart.fit(X, labels);
@@ -47,20 +47,19 @@ int main() {
                 return fail("single-tree forest should match CART without bootstrap");
             }
         }
-        if (std::fabs(sum - 1.0) > 1e-12) return fail("probabilities should sum to one");
+        if (std::fabs(sum - 1.0) > 1e-12)
+            return fail("probabilities should sum to one");
     }
-    if (one_tree.classes().size() != 2) return fail("classes should be exposed");
+    if (one_tree.classes().size() != 2)
+        return fail("classes should be exposed");
 
     // Один содержательный признак среди константных: дерево должно продолжить
     // просмотр случайного порядка, если первые кандидаты оказались константны.
     Matrix constants_first;
     constants_first.set_size(8, 3);
-    constants_first.data() = {
-        5, 9, 0, 5, 9, 1, 5, 9, 2, 5, 9, 3,
-        5, 9, 4, 5, 9, 5, 5, 9, 6, 5, 9, 7
-    };
-    CartClassifier random_features(0, 2, 1,
-        {MaxFeaturesMode::Count, 1}, 17);
+    constants_first.data() = {5, 9, 0, 5, 9, 1, 5, 9, 2, 5, 9, 3,
+                              5, 9, 4, 5, 9, 5, 5, 9, 6, 5, 9, 7};
+    CartClassifier random_features(0, 2, 1, {MaxFeaturesMode::Count, 1}, 17);
     random_features.fit(constants_first, labels);
     if (random_features.predict(constants_first) != labels) {
         return fail("feature search should pass constant candidates");
@@ -76,10 +75,10 @@ int main() {
         return fail("zero impurity improvement must not prohibit a split");
     }
 
-    RandomForestClassifier sequential(9, 0, 2, 1,
-        {MaxFeaturesMode::Sqrt, 0}, true, std::nullopt, 123, 1);
-    RandomForestClassifier parallel(9, 0, 2, 1,
-        {MaxFeaturesMode::Sqrt, 0}, true, std::nullopt, 123, 3);
+    RandomForestClassifier sequential(9, 0, 2, 1, {MaxFeaturesMode::Sqrt, 0}, true, std::nullopt,
+                                      123, 1);
+    RandomForestClassifier parallel(9, 0, 2, 1, {MaxFeaturesMode::Sqrt, 0}, true, std::nullopt, 123,
+                                    3);
     sequential.fit(X, labels);
     parallel.fit(X, labels);
     const auto sequential_probs = sequential.predict_proba(X);
@@ -101,8 +100,8 @@ int main() {
         }
     }
 
-    RandomForestRegressor regressor(1, 0, 2, 1,
-        {MaxFeaturesMode::All, 0}, false, std::nullopt, 11, 1);
+    RandomForestRegressor regressor(1, 0, 2, 1, {MaxFeaturesMode::All, 0}, false, std::nullopt, 11,
+                                    1);
     CartRegressor cart_regressor(0, 2, 1, {MaxFeaturesMode::All, 0}, 11);
     regressor.fit(X, targets);
     cart_regressor.fit(X, targets);
@@ -126,23 +125,25 @@ int main() {
     column_major.set_layout(MatrixLayout::ColumnMajor);
     column_major.data().resize(X.rows() * X.cols());
     for (std::size_t i = 0; i < X.rows(); ++i) {
-        for (std::size_t j = 0; j < X.cols(); ++j) column_major(i, j) = X(i, j);
+        for (std::size_t j = 0; j < X.cols(); ++j)
+            column_major(i, j) = X(i, j);
     }
-    RandomForestClassifier layout_model(5, 0, 2, 1,
-        {MaxFeaturesMode::All, 0}, false, std::nullopt, 19, 1);
+    RandomForestClassifier layout_model(5, 0, 2, 1, {MaxFeaturesMode::All, 0}, false, std::nullopt,
+                                        19, 1);
     layout_model.fit(column_major, labels);
     const auto layout_prediction = layout_model.predict(column_major);
-    if (layout_prediction.size() != labels.size()) return fail("column-major layout prediction size");
-    RandomForestClassifier row_layout_model(5, 0, 2, 1,
-        {MaxFeaturesMode::All, 0}, false, std::nullopt, 19, 1);
+    if (layout_prediction.size() != labels.size())
+        return fail("column-major layout prediction size");
+    RandomForestClassifier row_layout_model(5, 0, 2, 1, {MaxFeaturesMode::All, 0}, false,
+                                            std::nullopt, 19, 1);
     row_layout_model.fit(X, labels);
     if (row_layout_model.predict(X) != layout_prediction) {
         return fail("logical predictions should not depend on matrix layout");
     }
 
     const std::vector<double> one_class_labels(8, 4.0);
-    RandomForestClassifier one_class(3, 0, 2, 1,
-        {MaxFeaturesMode::Sqrt, 0}, true, std::nullopt, 8, 2);
+    RandomForestClassifier one_class(3, 0, 2, 1, {MaxFeaturesMode::Sqrt, 0}, true, std::nullopt, 8,
+                                     2);
     one_class.fit(X, one_class_labels);
     const auto one_class_probs = one_class.predict_proba(X);
     if (one_class.classes().size() != 1 || one_class_probs.cols() != 1) {
@@ -154,8 +155,7 @@ int main() {
         }
     }
 
-    RandomForestClassifier rare_bootstrap(1, 0, 2, 1,
-        {MaxFeaturesMode::All, 0}, true, 1, 2, 1);
+    RandomForestClassifier rare_bootstrap(1, 0, 2, 1, {MaxFeaturesMode::All, 0}, true, 1, 2, 1);
     rare_bootstrap.fit(X, labels);
     if (rare_bootstrap.classes().size() != 2) {
         return fail("forest class list should include every training class");
@@ -175,7 +175,7 @@ int main() {
         RandomForestClassifier invalid(0);
         (void)invalid;
         return fail("zero estimators should throw");
-    } catch (const std::invalid_argument&) {
+    } catch (const std::invalid_argument &) {
     }
 
     std::cout << "random_forest_test: OK\n";

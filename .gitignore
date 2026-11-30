@@ -100,3 +100,7 @@ src/Lab1
 
 # Build artifacts
 build-debug/
+results/*
+!results/.gitkeep
+docs/results/*
+!docs/results/.gitkeep

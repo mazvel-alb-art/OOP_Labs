@@ -1,12 +1,12 @@
 {
- "test_accuracy": 0.898551,
- "test_precision": 0.89852,
- "test_recall": 0.895465,
- "test_f1": 0.896795,
- "test_mse": 0.101449,
- "test_mae": 0.101449,
- "test_r2": 0.588674,
- "train_accuracy": 0.996377,
- "train_f1": 0.996336,
- "train_mse": 0.00362319
+  "test_accuracy": 0.905797,
+  "test_precision": 0.906897,
+  "test_recall": 0.901959,
+  "test_f1": 0.903977,
+  "test_mse": 0.0942029,
+  "test_mae": 0.0942029,
+  "test_r2": 0.618054,
+  "train_accuracy": 0.992754,
+  "train_f1": 0.992667,
+  "train_mse": 0.00724638
 }
